@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtCore
 import Quickshell
 import Quickshell.Io
 import qs.Ui
@@ -15,22 +16,59 @@ BarWidget {
   readonly property var sourcePlayers: mediaService ? mediaService.sourcePlayers : []
 
   readonly property bool hasMedia: activePlayer !== null && (activePlayer.trackTitle || activePlayer.trackArtist)
+  // Shared by the bar thumbnail and the popup art. A single bounded decode can
+  // then be reused by both images instead of downloading/decoding separately.
+  readonly property int artDecodeSize: 384
   readonly property string playIcon: activePlayer && activePlayer.isPlaying ? "󰏤" : "󰐊"
   readonly property string title: activePlayer ? (activePlayer.trackTitle || "") : ""
   readonly property string artist: activePlayer ? (activePlayer.trackArtist || "") : ""
   readonly property string album: activePlayer && activePlayer.trackAlbum ? activePlayer.trackAlbum : ""
-  readonly property string artUrl: activePlayer && activePlayer.trackArtUrl ? activePlayer.trackArtUrl : ""
+
+  // MPRIS metadata is untrusted. Only load covers from https hosts (no
+  // userinfo, backslashes or control characters) or from a file under the
+  // user's home directory, and reject path traversal in local files.
+  function trustedArtUrl(value) {
+    var url = String(value || "")
+    if (/[\s\\<>^`{|}"'@]/.test(url) || /[\x00-\x1f\x7f]/.test(url)) return ""
+
+    var match = /^https:\/\/([a-z0-9][a-z0-9.-]*)(?::(\d{1,5}))?([/?#][^\s]*)?$/i.exec(url)
+    if (match) {
+      var host = match[1].toLowerCase()
+      if (host === "localhost" || host === "localhost.localdomain") return ""
+      if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return ""
+      if (host.indexOf(".") < 0) return ""
+      return "https://" + host + (match[2] ? ":" + match[2] : "") + (match[3] || "")
+    }
+
+    var home = String(Quickshell.env("HOME") || "")
+    var prefix = "file://" + home + "/"
+    if (home !== "" && url.indexOf(prefix) === 0) {
+      var rest = url.slice(prefix.length)
+      if (rest !== "" && rest.indexOf("..") < 0 && !/%2e%2e/i.test(rest)) return url
+    }
+    return ""
+  }
+
+  readonly property string artUrl: trustedArtUrl(activePlayer && activePlayer.trackArtUrl ? activePlayer.trackArtUrl : "")
   readonly property real trackLength: activePlayer && activePlayer.length > 0 ? activePlayer.length : 0
   readonly property real trackProgress: trackLength > 0
     ? Math.max(0, Math.min(1, trackPosition / trackLength)) : 0
 
-  // Popup size and playback-mode preferences survive shell restarts. The
-  // reloadable id follows the plugin id, so a personal clone and the published
-  // plugin keep independent state.
-  PersistentProperties {
+  // Preferences are written to disk: PersistentProperties only carries state
+  // across an in-process QML reload, while `omarchy-restart-shell` replaces the
+  // whole shell process. Keep one file per plugin id so a personal clone and
+  // the published plugin do not share state.
+  readonly property string prefsFile: {
+    var configHome = String(Quickshell.env("XDG_CONFIG_HOME") || "")
+    if (configHome === "") configHome = String(Quickshell.env("HOME") || "") + "/.config"
+    return configHome + "/omarchy/" + root.moduleName + ".conf"
+  }
+  Settings {
     id: prefs
-    reloadableId: root.moduleName
+    location: "file://" + root.prefsFile
     property bool expanded: false
+    // Flush immediately so an abrupt shell restart cannot lose the choice.
+    onExpandedChanged: prefs.sync()
   }
   readonly property bool expanded: prefs.expanded
 
@@ -383,19 +421,26 @@ BarWidget {
     geniusSearchProc.running = true
   }
 
-  // Genius search results are untrusted input. Only accept an https URL on
-  // genius.com, and never follow redirects: the page is fetched from exactly
-  // the URL we validated, so a crafted result cannot point curl at another
-  // host or a private-network address.
+  // Genius search results are untrusted input. Return a URL rebuilt from
+  // validated components rather than the supplied string: curl may parse
+  // userinfo, backslashes, encoded host characters or odd ports differently
+  // than a prefix check does. Only plain https URLs on genius.com or one of
+  // its subdomains, on the default port, are accepted. Redirects are not
+  // followed, so this is the exact destination curl will request.
   function trustedGeniusUrl(value) {
     var url = String(value || "")
-    var match = /^https:\/\/([^\/?#]+)(?:[\/?#]|$)/i.exec(url)
+    if (/[\s\\<>^`{|}"'@]/.test(url) || /[\x00-\x1f\x7f]/.test(url)) return ""
+    var match = /^https:\/\/([a-z0-9][a-z0-9.-]*)(?::(\d{1,5}))?([/?#][^\s]*)?$/i.exec(url)
     if (!match) return ""
+
     var host = match[1].toLowerCase()
-    var colon = host.indexOf(":")
-    if (colon >= 0) host = host.slice(0, colon)
-    if (host === "genius.com" || host.endsWith(".genius.com")) return url
-    return ""
+    if (host.charAt(host.length - 1) === ".") return ""
+    if (host !== "genius.com" && !host.endsWith(".genius.com")) return ""
+    if (match[2] && Number(match[2]) !== 443) return ""
+
+    var rest = match[3] || ""
+    if (/%0a|%0d|%00/i.test(rest)) return ""
+    return "https://" + host + (match[2] ? ":" + match[2] : "") + rest
   }
 
   function geniusTokens(value) {
@@ -741,6 +786,7 @@ BarWidget {
       Image {
         anchors.fill: parent
         fillMode: Image.PreserveAspectCrop
+        sourceSize: Qt.size(root.artDecodeSize, root.artDecodeSize)
         asynchronous: true
         source: root.artUrl
       }
@@ -1065,6 +1111,7 @@ BarWidget {
                 anchors.fill: parent
                 anchors.margins: Style.space(2)
                 fillMode: Image.PreserveAspectCrop
+                sourceSize: Qt.size(root.artDecodeSize, root.artDecodeSize)
                 asynchronous: true
                 source: root.artUrl
                 visible: source !== ""

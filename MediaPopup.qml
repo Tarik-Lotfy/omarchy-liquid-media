@@ -257,6 +257,9 @@ PanelWindow {
           anchors.fill: parent
           source: root.artUrl
           fillMode: Image.PreserveAspectCrop
+          // Same bounded decode as the bar thumbnail, so Qt reuses one cached
+          // pixmap for both instead of decoding the remote cover twice.
+          sourceSize: Qt.size(384, 384)
           asynchronous: true
           // Keep the decoded cover in Qt's shared pixmap cache. The popup
           // surface is unmapped while closed, which drops the layer texture;

@@ -33,11 +33,15 @@ All notable changes to this plugin are documented here. The format follows
 
 - Bound lyrics input and state: response size, scanned and kept rows, plain
   text length, and the in-memory cache are all capped.
-- Genius lyric pages are only fetched from an `https` URL on `genius.com`, and
-  redirects are no longer followed.
+- Genius lyric pages are only fetched from a reparsed `https` URL on
+  `genius.com` or its subdomains, with redirects no longer followed.
+- MPRIS artwork URLs are sanitized and decoded at a bounded size, so untrusted
+  metadata cannot trigger arbitrary outbound requests or huge image buffers.
 
 ### Fixed
 
+- Popup size now survives a full shell restart by using a disk-backed settings
+  file instead of in-memory `PersistentProperties`.
 - Popup height and offsets stay correct when the bar window spans the screen.
 - The bar progress line keeps advancing while the popup is closed instead of
   freezing until it opens.

@@ -39,7 +39,8 @@ per-song volume to a compact, pinned player.
 
 **Layout**
 
-- Compact and expanded popups, with the choice saved across shell restarts.
+- Compact and expanded popups, with the choice saved to a per-plugin settings
+  file and preserved across full shell restarts.
 - The expanded layout adds larger art, a bigger transport row, and the full
   source list.
 
