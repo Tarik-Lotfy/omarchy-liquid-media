@@ -190,6 +190,126 @@ Item {
     return line ? seekTo(line.t + lyricsOffset) : false
   }
 
+  // --------------------------------------------------------------- cover
+  //
+  // Qt's Image reads a whole reply into memory before decoding it, however
+  // large. So remote covers never reach an Image by their own address: curl
+  // fetches them with a hard byte limit, and only the finished file is shown.
+  // The files are a few fixed slots in the session's private runtime
+  // directory, so they cannot pile up and are gone after logout.
+  // MPRIS metadata is untrusted. Only load covers from https hosts (no
+  // userinfo, backslashes or control characters) or from a file under the
+  // user's home directory, and reject path traversal in local files.
+  function trustedArtUrl(value) {
+    var url = String(value || "")
+    if (/[\s\\<>^`{|}"'@]/.test(url) || /[\x00-\x1f\x7f]/.test(url)) return ""
+
+    var match = /^https:\/\/([a-z0-9][a-z0-9.-]*)(?::(\d{1,5}))?([/?#][^\s]*)?$/i.exec(url)
+    if (match) {
+      var host = match[1].toLowerCase()
+      if (host === "localhost" || host === "localhost.localdomain") return ""
+      if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return ""
+      if (host.indexOf(".") < 0) return ""
+      return "https://" + host + (match[2] ? ":" + match[2] : "") + (match[3] || "")
+    }
+
+    // Chromium-based browsers hand over covers as hidden temporary files such
+    // as /tmp/.org.chromium.Chromium.AbC123. Accept only that shape, not /tmp.
+    if (/^file:\/\/\/tmp\/\.(?:org|com)\.[A-Za-z0-9]+(?:\.[A-Za-z0-9_-]+)+$/.test(url)) return url
+
+    var home = String(Quickshell.env("HOME") || "")
+    var prefix = "file://" + home + "/"
+    if (home !== "" && url.indexOf(prefix) === 0) {
+      var rest = url.slice(prefix.length)
+      if (rest !== "" && rest.indexOf("..") < 0 && !/%2e%2e/i.test(rest)) return url
+    }
+    return ""
+  }
+
+  readonly property int coverBytesLimit: 4194304
+  readonly property int coverSlotLimit: 8
+  readonly property string coverDir: {
+    var runtime = String(Quickshell.env("XDG_RUNTIME_DIR") || "")
+    return runtime.charAt(0) === "/" ? runtime + "/omarchy-liquid-media" : ""
+  }
+  readonly property string coverSource: trustedArtUrl(player && player.trackArtUrl ? player.trackArtUrl : "")
+  readonly property bool coverWatched: popupWatched || barWatched
+  // What the widgets show: always a local file, or "" for none.
+  property string coverUrl: ""
+  property string coverFetching: ""
+  property string coverFailed: ""
+  property int coverSlot: 0
+  // Finished downloads, oldest first: { source, url, slot }.
+  property var covers: []
+
+  onCoverSourceChanged: {
+    coverFailed = ""
+    showCover()
+  }
+  onCoverWatchedChanged: if (coverWatched) showCover()
+
+  function showCover() {
+    if (coverSource.indexOf("https://") !== 0) {
+      coverStale.stop()
+      coverUrl = coverSource
+      return
+    }
+    for (var i = 0; i < covers.length; i++) {
+      if (covers[i].source !== coverSource) continue
+      coverStale.stop()
+      coverUrl = covers[i].url
+      return
+    }
+    // Keep the last cover up briefly, so a quick download does not flash.
+    if (coverUrl !== "" && !coverStale.running) coverStale.start()
+    if (!coverWatched || coverDir === "" || coverFailed === coverSource) return
+    if (coverProc.running) {
+      // An older song's cover: drop it. onExited starts this one.
+      if (coverFetching !== coverSource) {
+        coverProc.dropped = true
+        coverProc.running = false
+      }
+      return
+    }
+
+    coverFetching = coverSource
+    coverProc.dropped = false
+    coverProc.slot = coverSlot
+    coverSlot = (coverSlot + 1) % coverSlotLimit
+    // The slot is about to be overwritten, so forget what it held.
+    covers = covers.filter(function(entry) { return entry.slot !== coverProc.slot })
+    coverProc.command = ["curl", "-fsS", "--proto", "=https", "--globoff", "--max-time", "10",
+      "--max-filesize", String(coverBytesLimit), "--create-dirs", "--remove-on-error",
+      "-H", "User-Agent: OmarchyMediaWidget/1.0",
+      "--output", coverDir + "/cover-" + coverProc.slot, "--url", coverFetching]
+    coverProc.running = true
+  }
+
+  Process {
+    id: coverProc
+    property int slot: 0
+    property bool dropped: false
+    onExited: function(exitCode) {
+      var source = root.coverFetching
+      root.coverFetching = ""
+      if (exitCode === 0 && !dropped) {
+        // The fragment tells Qt's pixmap cache that a reused slot is a new image.
+        root.covers = root.covers.concat([{ source: source, slot: slot,
+          url: "file://" + root.coverDir + "/cover-" + slot + "#" + Qt.md5(source) }])
+      } else if (!dropped && source === root.coverSource) {
+        root.coverFailed = source
+        root.coverUrl = ""
+      }
+      Qt.callLater(root.showCover)
+    }
+  }
+
+  Timer {
+    id: coverStale
+    interval: 1200
+    onTriggered: root.coverUrl = ""
+  }
+
   // -------------------------------------------------------------- lyrics
   // Lyrics are fetched from LRCLIB (free, no API key) when the popup opens.
   // When LRCLIB has nothing, fall back to Genius (plain lyrics only).

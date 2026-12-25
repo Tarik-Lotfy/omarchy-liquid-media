@@ -57,36 +57,8 @@ BarWidget {
   readonly property string artist: activePlayer ? (activePlayer.trackArtist || "") : ""
   readonly property string album: activePlayer && activePlayer.trackAlbum ? activePlayer.trackAlbum : ""
 
-  // MPRIS metadata is untrusted. Only load covers from https hosts (no
-  // userinfo, backslashes or control characters) or from a file under the
-  // user's home directory, and reject path traversal in local files.
-  function trustedArtUrl(value) {
-    var url = String(value || "")
-    if (/[\s\\<>^`{|}"'@]/.test(url) || /[\x00-\x1f\x7f]/.test(url)) return ""
-
-    var match = /^https:\/\/([a-z0-9][a-z0-9.-]*)(?::(\d{1,5}))?([/?#][^\s]*)?$/i.exec(url)
-    if (match) {
-      var host = match[1].toLowerCase()
-      if (host === "localhost" || host === "localhost.localdomain") return ""
-      if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return ""
-      if (host.indexOf(".") < 0) return ""
-      return "https://" + host + (match[2] ? ":" + match[2] : "") + (match[3] || "")
-    }
-
-    // Chromium-based browsers hand over covers as hidden temporary files such
-    // as /tmp/.org.chromium.Chromium.AbC123. Accept only that shape, not /tmp.
-    if (/^file:\/\/\/tmp\/\.(?:org|com)\.[A-Za-z0-9]+(?:\.[A-Za-z0-9_-]+)+$/.test(url)) return url
-
-    var home = String(Quickshell.env("HOME") || "")
-    var prefix = "file://" + home + "/"
-    if (home !== "" && url.indexOf(prefix) === 0) {
-      var rest = url.slice(prefix.length)
-      if (rest !== "" && rest.indexOf("..") < 0 && !/%2e%2e/i.test(rest)) return url
-    }
-    return ""
-  }
-
-  readonly property string artUrl: trustedArtUrl(activePlayer && activePlayer.trackArtUrl ? activePlayer.trackArtUrl : "")
+  // A local copy of the cover, fetched by the service within a size limit.
+  readonly property string artUrl: np ? np.coverUrl : ""
   readonly property real trackProgress: trackLength > 0
     ? Math.max(0, Math.min(1, trackPosition / trackLength)) : 0
 

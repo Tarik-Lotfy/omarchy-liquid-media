@@ -39,6 +39,13 @@ All notable changes to this plugin are documented here. The format follows
 - Animations respect Omarchy's setting to turn animations off.
 - Requires Omarchy 4.6.3 or newer.
 
+### Security
+
+- Remote covers are downloaded by `curl` with a 4 MB limit and shown from a local
+  copy, so a player cannot make the shell load an endless image. Redirects are
+  not followed, and at most eight covers are kept, in the session's private
+  runtime directory.
+
 ### Fixed
 
 - Lyrics are looked up again when a song's length arrives late, instead of being

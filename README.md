@@ -157,8 +157,9 @@ o.bind("SUPER + ALT + M", "Liquid Media", "omarchy-shell liquid-media toggle")
 Lyric lookup sends the current track title and artist to `lrclib.net`. If LRCLIB
 has no match, the title and artist are sent to `genius.com`. Lookups happen while
 the popup is open. With lyrics in the bar turned on, they happen for every song
-that plays. Covers are loaded from the address the player gives, such as
-Spotify's image server.
+that plays. Covers are downloaded from the address the player gives, such as
+Spotify's image server, up to 4 MB each. The last few are kept in the session's
+temporary folder and are gone after you log out.
 
 No listening history is stored by this plugin; the lyrics cache lives in memory
 for the current shell session only. Lyrics timing you set is saved under a hash
