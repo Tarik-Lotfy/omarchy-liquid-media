@@ -4,58 +4,58 @@
 [![Latest release](https://img.shields.io/github/v/release/Tarik-Lotfy/omarchy-liquid-media)](https://github.com/Tarik-Lotfy/omarchy-liquid-media/releases)
 [![License](https://img.shields.io/github/license/Tarik-Lotfy/omarchy-liquid-media)](LICENSE)
 
-A liquid-glass now-playing popup for the Omarchy bar. It clones the stock media
-widget and replaces it in place, adding synced lyrics, playback controls, and
-per-song volume to a compact, pinned player.
+A record player for the Omarchy bar. Your album cover spins on a turntable while
+the music plays, next to synced lyrics that follow the song. It replaces the
+built-in media widget and works with any MPRIS player, such as Spotify or a
+browser.
 
-![Liquid Media with the expanded popup open](preview.png)
+![The expanded player: a spinning record with the album cover, beside synced lyrics](preview.png)
 
 ## Features
 
-**Playback**
+**Record player**
 
-- Previous, play/pause, and next.
-- Shuffle and repeat, disabled automatically when the player does not expose the
-  matching MPRIS properties.
-- Seek bar with elapsed and total time.
-- Multi-player switching: a compact `N/M` badge cycles sources from the bar, and
-  the expanded popup lists every player.
-- Per-song volume through the player's own PipeWire stream, falling back to
-  MPRIS volume.
+- The cover is the label of a record that spins while music plays.
+- The arm moves inward as the song goes on. Drag it to seek.
+- Click the record to play or pause.
+- The controls take their colour from the cover, adjusted to stay readable on
+  bright covers and light themes.
 
 **Lyrics**
 
-- Synced lyrics from [LRCLIB](https://lrclib.net), with plain-text
+- Synced lyrics from [LRCLIB](https://lrclib.net), with plain
   [Genius](https://genius.com) lyrics as a fallback.
-- Apple Music–style active-line highlighting and smooth scrolling.
-- Lookups are cached for the session, so reopening the popup does not repeat
-  searches.
+- The line being sung stands out and stays in the middle.
+- Click any synced line to jump to it.
+- Lyrics out of step? Move them earlier or later. Each song remembers its own
+  setting.
+- Show the current line in the bar in place of the title.
+
+**Playback**
+
+- Previous, play/pause, next, shuffle, and repeat.
+- A seek line with elapsed and total time.
+- Volume for the player alone, separate from the system volume.
+- Switch between players when more than one is open.
 
 **Bar widget**
 
-- Album thumbnail, title marquee, and a hairline progress line.
-- Seamless looping title for long tracks, and elapsed/total time on hover.
-- Right-click to play or pause without opening the popup.
-
-**Layout**
-
-- Compact and expanded popups, with the choice saved to a per-plugin settings
-  file and preserved across full shell restarts.
-- The expanded layout adds larger art, a bigger transport row, and the full
-  source list.
+- Cover thumbnail, scrolling title, and a thin progress line.
+- Several monitors stay in step and share one lyrics lookup.
+- Nothing scrolls or polls while the bar is hidden or the music is paused.
 
 ## Compact and expanded
 
 | Compact | Expanded |
 | --- | --- |
-| <img src="preview-compact.png" alt="Compact Liquid Media popup" width="440"> | <img src="preview.png" alt="Expanded Liquid Media popup" width="440"> |
+| <img src="preview-compact.png" alt="Compact player" width="440"> | <img src="preview.png" alt="Expanded player" width="440"> |
 
-The expand button at the bottom-right of the popup toggles between the two
-sizes. The close button sits at the top-right of the title row.
+The arrow at the end of the seek line switches between the two sizes, and the
+choice is remembered. The expanded player also lists every open player.
 
 ## Requirements
 
-- Omarchy Quattro (4.0.6 or newer) with the Quickshell shell.
+- Omarchy 4.6.3 or newer.
 - `curl` and `jq` (both ship with Omarchy).
 - PipeWire for per-song volume control.
 - Network access for lyric lookups.
@@ -68,12 +68,18 @@ No API keys are required.
 omarchy plugin add https://github.com/Tarik-Lotfy/omarchy-liquid-media.git --enable
 ```
 
-The plugin declares `clonedFrom: omarchy.media`, so enabling it replaces the
-built-in media widget in its existing bar slot and disables the built-in copy.
-If you install without `--enable`, enable it manually:
+This turns off the built-in media widget and takes its place. To choose where it
+sits on the bar:
 
 ```bash
-omarchy plugin enable io.github.tarik-lotfy.liquid-media --section right
+omarchy bar move io.github.tarik-lotfy.liquid-media --section right
+```
+
+To update later, then restart the shell so the new version loads:
+
+```bash
+omarchy plugin update io.github.tarik-lotfy.liquid-media
+omarchy restart shell
 ```
 
 ## Usage
@@ -88,10 +94,19 @@ omarchy plugin enable io.github.tarik-lotfy.liquid-media --section right
 
 Inside the popup:
 
-- The `N/M` badge cycles sources in compact mode; the expanded layout lists them.
-- Shuffle and repeat dim when the active player does not expose those MPRIS
-  properties (Firefox, for example, has no `Shuffle`).
-- The title marquee loops seamlessly and pauses while the popup is open.
+| Control | Result |
+| --- | --- |
+| Click the record | Play or pause |
+| Drag the arm, or the seek line | Seek |
+| Click a synced lyric | Jump to that line |
+| `−` / `+` beside "synced" | Lyrics a quarter second earlier or later |
+| Click the time between them | Reset this song's lyrics timing |
+| Lyrics button, beside the arrow | Show lyrics or the title in the bar |
+| Speaker under the volume line | Mute |
+| `1/2` badge | Switch to the next player |
+
+The popup stays open while you work in other windows. Close it with the `×` or
+by clicking the widget again.
 
 ## Scripting
 
@@ -107,13 +122,17 @@ The plugin exposes an IPC target for keybindings and scripts:
 | `omarchy-shell liquid-media collapse` | Compact layout |
 | `omarchy-shell liquid-media shuffle` | Toggle shuffle |
 | `omarchy-shell liquid-media loop` | Off → all → one → off |
+| `omarchy-shell liquid-media barLyrics` | Lyrics or title in the bar |
+| `omarchy-shell liquid-media lyricsEarlier` | Lyrics 0.25 s earlier for this song |
+| `omarchy-shell liquid-media lyricsLater` | Lyrics 0.25 s later for this song |
+| `omarchy-shell liquid-media lyricsReset` | Reset this song's lyrics timing |
 | `omarchy-shell liquid-media source` | Switch to the next player |
 | `omarchy-shell liquid-media status` | JSON state for scripts |
 
-Example Hyprland binding:
+Example key binding, in `~/.config/hypr/bindings.lua`:
 
-```conf
-bind = SUPER, M, exec, omarchy-shell liquid-media toggle
+```lua
+o.bind("SUPER + ALT + M", "Liquid Media", "omarchy-shell liquid-media toggle")
 ```
 
 ## Troubleshooting
@@ -128,20 +147,28 @@ bind = SUPER, M, exec, omarchy-shell liquid-media toggle
   MPRIS properties. Switch players with the `N/M` badge.
 - **Volume does nothing.** Per-song volume needs the player's PipeWire stream. If
   the stream is not visible, the plugin falls back to the player's MPRIS volume.
-- **The popup is in the wrong place after changing bar settings.** Restart the
-  shell with `omarchy-restart-shell`.
+- **An update does not show, or the popup is in the wrong place.** Restart the
+  shell with `omarchy restart shell`.
+- **The record does not spin.** It stops while the music is paused, and when
+  animations are turned off in Omarchy.
 
 ## Privacy
 
 Lyric lookup sends the current track title and artist to `lrclib.net`. If LRCLIB
-has no match, the title and artist are sent to `genius.com`. No listening history
-is stored by this plugin; the lyrics cache lives in memory for the current shell
-session only.
+has no match, the title and artist are sent to `genius.com`. Lookups happen while
+the popup is open. With lyrics in the bar turned on, they happen for every song
+that plays. Covers are downloaded from the address the player gives, such as
+Spotify's image server, up to 4 MB each. The last few are kept in the session's
+temporary folder and are gone after you log out.
+
+No listening history is stored by this plugin; the lyrics cache lives in memory
+for the current shell session only. Lyrics timing you set is saved under a hash
+of the title and artist, not their names.
 
 ## Notes
 
-- Spotify does not publish MPRIS position updates while playing, so the popup
-  keeps a local clock and resynchronizes it from D-Bus while open.
+- Spotify does not publish MPRIS position updates while playing, so the
+  widget keeps its own clock and checks it against the player every few seconds.
 - Per-song volume uses the player's PipeWire playback stream, so it does not
   change the system output volume.
 - The plugin is a modified copy of Omarchy's built-in `omarchy.media` plugin.
