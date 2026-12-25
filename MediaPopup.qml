@@ -27,8 +27,13 @@ PanelWindow {
 
   // Glass surface tuning.
   property url artUrl: ""
-  property real glassOpacity: 0.58
+  // Enough that words in the window behind do not show through the lyrics.
+  property real glassOpacity: 0.88
   property real artOpacity: 0.55
+  property real artBrightness: -0.08
+  // How strongly the popup background is laid back over the cover, so text
+  // reads on bright art. The owner works it out from the cover's colours.
+  property real scrim: 0
 
   // Open/close animation tuning. The window stays put; the card itself springs
   // out of the bar widget and fades so the transition feels anchored.
@@ -162,6 +167,9 @@ PanelWindow {
 
   visible: open || card.opacity > 0
   color: "transparent"
+  // The card stays mapped while it fades out; it must not take clicks meant
+  // for whatever is underneath.
+  mask: Region { item: root.open ? card : null }
   implicitWidth: contentWidth
   implicitHeight: contentHeight
   screen: popupScreen
@@ -203,14 +211,14 @@ PanelWindow {
 
     Behavior on opacity {
       NumberAnimation {
-        duration: root.open ? 180 : root.closeAnimationDuration
+        duration: Style.duration(root.open ? 180 : root.closeAnimationDuration)
         easing.type: Easing.OutCubic
       }
     }
 
     Behavior on scale {
       NumberAnimation {
-        duration: root.open ? root.openAnimationDuration : root.closeAnimationDuration
+        duration: Style.duration(root.open ? root.openAnimationDuration : root.closeAnimationDuration)
         easing.type: root.open ? Easing.OutBack : Easing.OutCubic
         easing.overshoot: 1.25
       }
@@ -241,7 +249,7 @@ PanelWindow {
       Item {
         id: artLayer
         anchors.fill: parent
-        visible: root.artUrl !== ""
+        visible: String(root.artUrl) !== ""
         layer.enabled: visible
         layer.smooth: true
         layer.effect: MultiEffect {
@@ -249,8 +257,9 @@ PanelWindow {
           maskSource: artMask
           blurEnabled: true
           blur: 0.85
+          blurMax: 64
           saturation: 0.35
-          brightness: -0.08
+          brightness: root.artBrightness
         }
 
         Image {
@@ -286,6 +295,16 @@ PanelWindow {
           color: "white"
           antialiasing: true
         }
+      }
+
+      Rectangle {
+        anchors.fill: parent
+        radius: glass.innerRadius
+        color: Qt.rgba(Commons.Color.popups.background.r,
+                       Commons.Color.popups.background.g,
+                       Commons.Color.popups.background.b,
+                       root.scrim)
+        Behavior on color { ColorAnimation { duration: Style.duration(280); easing.type: Easing.OutCubic } }
       }
 
       // Glass sheen: light from the top, shadow towards the bottom.

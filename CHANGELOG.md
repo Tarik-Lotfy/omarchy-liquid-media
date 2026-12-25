@@ -4,6 +4,54 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Colours from the cover: the play button, sliders, toggles and current lyric
+  take the album art's strongest colour, adjusted so it stays readable. Covers
+  close to grey use the theme's accent.
+- Click a synced lyric line to jump to it.
+- Live lyrics in the bar: an optional mode that shows the current line in place
+  of the title.
+- Lyrics timing: move a song's lyrics earlier or later in quarter seconds. The
+  setting is remembered per song.
+- IPC commands `barLyrics`, `lyricsEarlier`, `lyricsLater` and `lyricsReset`.
+
+### Changed
+
+- The media service is synced with Omarchy 4.6.3: better player selection when
+  nothing is playing, track notifications that wait for the new song, and
+  translated labels in those notifications.
+- Media keys and `omarchy-shell liquid-media` calls are answered inside the
+  shell instead of starting a helper process each time.
+- The cover is now the label of a spinning record. Its arm travels inward as the
+  song plays: drag it to seek, or click the record to play or pause.
+- Plain icons and thin line sliders replace the old buttons and sliders.
+- The glass is tinted just enough for text to read on bright covers, and lyrics
+  fade out at the edges.
+- The line being sung is larger and brighter, the lines around it are dimmer, and
+  the popup lets less of the window behind it show through.
+- Synced lyrics change line when the line is due, not up to half a second late.
+- Widgets on several monitors share one lyrics lookup, position and settings.
+- The title marquee and position polling stop while playback is paused or the
+  bar is hidden, covered by a fullscreen window, or locked.
+- Animations respect Omarchy's setting to turn animations off.
+- Requires Omarchy 4.6.3 or newer.
+
+### Fixed
+
+- Lyrics are looked up again when a song's length arrives late, instead of being
+  dropped.
+- The previous song's lyrics no longer stay up while the next are searched.
+- Lyrics and small text are readable on light themes and bright covers.
+- Cover art from Chromium-based browsers is no longer blocked.
+- A cover that is missing or rejected shows the music note instead of an empty
+  box.
+- With several monitors, only one widget answers the `liquid-media` IPC target.
+- Expanding or collapsing the popup keeps the current lyric line in the middle.
+- The popup no longer catches clicks while it fades out.
+
 ## [1.1.0] - 2026-11-12
 
 ### Added

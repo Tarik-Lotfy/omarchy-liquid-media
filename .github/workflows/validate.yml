@@ -62,6 +62,9 @@ jobs:
 
           echo "manifest.json is valid"
 
+      - name: Test cover colours
+        run: node --test tests/
+
       - name: Check version matches tag
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash

@@ -28,6 +28,9 @@ per-song volume to a compact, pinned player.
 - Synced lyrics from [LRCLIB](https://lrclib.net), with plain-text
   [Genius](https://genius.com) lyrics as a fallback.
 - Apple Music–style active-line highlighting and smooth scrolling.
+- Click a synced line to jump to it.
+- Earlier/later buttons for lyrics that are out of step, remembered per song.
+- Optional live lyrics in the bar, in place of the title.
 - Lookups are cached for the session, so reopening the popup does not repeat
   searches.
 
@@ -36,6 +39,13 @@ per-song volume to a compact, pinned player.
 - Album thumbnail, title marquee, and a hairline progress line.
 - Seamless looping title for long tracks, and elapsed/total time on hover.
 - Right-click to play or pause without opening the popup.
+
+**Look**
+
+- The album cover spins as a record while the music plays, with an arm that
+  shows how far along the song is.
+- Plain controls that take their colour from the cover, kept readable on bright
+  covers and light themes.
 
 **Layout**
 
@@ -55,7 +65,7 @@ sizes. The close button sits at the top-right of the title row.
 
 ## Requirements
 
-- Omarchy Quattro (4.0.6 or newer) with the Quickshell shell.
+- Omarchy 4.6.3 or newer.
 - `curl` and `jq` (both ship with Omarchy).
 - PipeWire for per-song volume control.
 - Network access for lyric lookups.
@@ -91,6 +101,11 @@ Inside the popup:
 - The `N/M` badge cycles sources in compact mode; the expanded layout lists them.
 - Shuffle and repeat dim when the active player does not expose those MPRIS
   properties (Firefox, for example, has no `Shuffle`).
+- The `−` and `+` beside "synced" move the lyrics a quarter second earlier or
+  later. Click the time between them to reset it.
+- The lyrics button next to the expand button shows the lyrics in the bar.
+- Click the record to play or pause. Drag its arm to seek.
+- The speaker under the volume line mutes.
 - The title marquee loops seamlessly and pauses while the popup is open.
 
 ## Scripting
@@ -107,6 +122,10 @@ The plugin exposes an IPC target for keybindings and scripts:
 | `omarchy-shell liquid-media collapse` | Compact layout |
 | `omarchy-shell liquid-media shuffle` | Toggle shuffle |
 | `omarchy-shell liquid-media loop` | Off → all → one → off |
+| `omarchy-shell liquid-media barLyrics` | Lyrics or title in the bar |
+| `omarchy-shell liquid-media lyricsEarlier` | Lyrics 0.25 s earlier for this song |
+| `omarchy-shell liquid-media lyricsLater` | Lyrics 0.25 s later for this song |
+| `omarchy-shell liquid-media lyricsReset` | Reset this song's lyrics timing |
 | `omarchy-shell liquid-media source` | Switch to the next player |
 | `omarchy-shell liquid-media status` | JSON state for scripts |
 
@@ -134,9 +153,13 @@ bind = SUPER, M, exec, omarchy-shell liquid-media toggle
 ## Privacy
 
 Lyric lookup sends the current track title and artist to `lrclib.net`. If LRCLIB
-has no match, the title and artist are sent to `genius.com`. No listening history
-is stored by this plugin; the lyrics cache lives in memory for the current shell
-session only.
+has no match, the title and artist are sent to `genius.com`. Lookups
+happen while the popup is open. With lyrics in the bar turned on, they happen
+for every song that plays.
+
+No listening history is stored by this plugin; the lyrics cache lives in memory
+for the current shell session only. Lyrics timing you set is saved under a hash
+of the title and artist, not their names.
 
 ## Notes
 
